@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pokladna & Platba • Svět Kamenů</title>
+  <title>Pokladna & Stripe Platba • Svět Kamenů</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -13,7 +13,12 @@
   <div id="navbar-host"></div>
 
   <main class="max-w-6xl mx-auto px-4 pt-10">
-    <h1 class="text-3xl md:text-4xl font-extrabold mb-8">Pokladna & Testovací platba</h1>
+    <h1 class="text-3xl md:text-4xl font-extrabold mb-8">Pokladna</h1>
+
+    <!-- ZPRÁVA PŘI ZRUŠENÍ PLATBY -->
+    <div id="cancel-banner" class="hidden liquid-glass border-amber-400/40 rounded-2xl p-4 mb-6 text-sm text-amber-200">
+      ⚠️ Platba na Stripe byla zrušena. Objednávku můžete zkusit odeslat znovu nebo upravit košík.
+    </div>
 
     <!-- KROK 1: FORMULÁŘ OBJEDNÁVKY -->
     <div id="checkout-step" class="grid lg:grid-cols-12 gap-8">
@@ -30,7 +35,7 @@
             <input id="c-address" required placeholder="Ulice a číslo popisné *" class="liquid-input rounded-2xl px-4 py-3 text-sm" />
             <input id="c-city" required placeholder="Město *" class="liquid-input rounded-2xl px-4 py-3 text-sm" />
           </div>
-          <textarea id="c-note" rows="2" placeholder="Poznámka k objednávce (např. kód branky, čas doručení)..." class="liquid-input w-full rounded-2xl px-4 py-3 text-sm"></textarea>
+          <textarea id="c-note" rows="2" placeholder="Poznámka k objednávce..." class="liquid-input w-full rounded-2xl px-4 py-3 text-sm"></textarea>
         </div>
 
         <div class="liquid-glass rounded-3xl p-6 space-y-3">
@@ -40,7 +45,7 @@
               <input type="radio" name="shipping" value="zasilkovna" onchange="updateSummary()" checked class="accent-emerald-400" />
               <div>
                 <div class="font-semibold text-sm">Zásilkovna / Výdejní místo</div>
-                <div class="text-xs text-white/55">Pro menší balení do 15 kg (zdarma od 5 000 Kč)</div>
+                <div class="text-xs text-white/55">Do 15 kg (zdarma od 5 000 Kč)</div>
               </div>
             </div>
             <span class="font-bold text-sm">89 Kč</span>
@@ -59,7 +64,7 @@
             <div class="flex items-center gap-3">
               <input type="radio" name="shipping" value="paleta" onchange="updateSummary()" class="accent-emerald-400" />
               <div>
-                <div class="font-semibold text-sm">Paletová přeprava (auto s čelem)</div>
+                <div class="font-semibold text-sm">Paletová přeprava</div>
                 <div class="text-xs text-white/55">Pro těžké solitéry a větší množství pytlů</div>
               </div>
             </div>
@@ -70,7 +75,7 @@
               <input type="radio" name="shipping" value="osobni" onchange="updateSummary()" class="accent-emerald-400" />
               <div>
                 <div class="font-semibold text-sm">Osobní odběr na skladě</div>
-                <div class="text-xs text-white/55">Pomůžeme s naložením do kufru či přívěsu</div>
+                <div class="text-xs text-white/55">Zdarma</div>
               </div>
             </div>
             <span class="font-bold text-sm text-emerald-300">Zdarma</span>
@@ -78,7 +83,7 @@
         </div>
 
         <button id="submit-order-btn" type="submit" class="liquid-btn-primary w-full py-4 rounded-2xl text-base">
-          Přejít k testovací platební bráně →
+          Zaplatit přes Stripe (Test Mode) →
         </button>
       </form>
 
@@ -95,38 +100,18 @@
               <span id="sum-total" class="text-emerald-300">0 Kč</span>
             </div>
           </div>
+          <div class="text-[11px] text-white/50 text-center pt-1">
+            🔒 Testovací Stripe karta: <code>4242 4242 4242 4242</code> (libovolné budoucí datum a CVC)
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- KROK 2: TESTOVACÍ PLATEBNÍ BRÁNA (Stripe / GoPay Test Mode Simulátor) -->
-    <div id="payment-step" class="hidden max-w-xl mx-auto">
-      <div class="liquid-glass-strong rounded-[2rem] p-8 space-y-6 border border-emerald-400/30">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[11px] font-bold px-3 py-1 rounded-full">TEST MODE • BEZ KREDITKY</span>
-            <h2 class="text-2xl font-extrabold mt-3">Testovací platební brána</h2>
-            <p class="text-xs text-white/60 mt-1">Objednávka <strong id="pay-order-num" class="text-white"></strong></p>
-          </div>
-          <div class="text-right">
-            <div class="text-xs text-white/50">K úhradě</div>
-            <div id="pay-amount" class="text-2xl font-extrabold text-emerald-300">0 Kč</div>
-          </div>
-        </div>
-
-        <div class="liquid-glass rounded-2xl p-4 space-y-3">
-          <div class="text-xs font-semibold text-white/70">Simulovaná platební karta (Stripe Test Card)</div>
-          <input value="4242 4242 4242 4242" readonly class="liquid-input w-full rounded-xl px-4 py-2.5 text-sm font-mono" />
-          <div class="grid grid-cols-2 gap-3">
-            <input value="12 / 28" readonly class="liquid-input rounded-xl px-4 py-2.5 text-sm font-mono" />
-            <input value="424" readonly class="liquid-input rounded-xl px-4 py-2.5 text-sm font-mono" />
-          </div>
-        </div>
-
-        <div class="grid sm:grid-cols-2 gap-3">
-          <button onclick="confirmTestPayment()" id="btn-pay-now" class="liquid-btn-primary py-3.5 rounded-2xl text-sm">✅ Simulovat zaplacení</button>
-          <button onclick="cancelTestPayment()" class="liquid-btn py-3.5 rounded-2xl text-sm text-rose-300">✕ Zaplatit později</button>
-        </div>
+    <!-- KROK 2: OVĚŘENÍ PO NÁVRATU ZE STRIPE -->
+    <div id="verifying-step" class="hidden max-w-xl mx-auto text-center">
+      <div class="liquid-glass-strong rounded-[2rem] p-10 space-y-3">
+        <div class="text-3xl animate-spin inline-block">⏳</div>
+        <h2 class="text-2xl font-bold">Ověřujeme platbu u Stripe...</h2>
       </div>
     </div>
 
@@ -134,9 +119,9 @@
     <div id="success-step" class="hidden max-w-xl mx-auto text-center">
       <div class="liquid-glass-strong rounded-[2rem] p-10 space-y-4">
         <div class="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl mx-auto">✨</div>
-        <h2 class="text-3xl font-extrabold">Objednávka úspěšně zaplacena!</h2>
-        <p class="text-sm text-white/70">Číslo vaší objednávky: <strong id="done-order-num" class="text-emerald-300"></strong></p>
-        <p class="text-xs text-white/55">Stav objednávky byl v databázi přepnut na <strong>Zaplaceno</strong> a sklad byl automaticky aktualizován.</p>
+        <h2 class="text-3xl font-extrabold">Objednávka zaplacena!</h2>
+        <p class="text-sm text-white/70">Číslo objednávky: <strong id="done-order-num" class="text-emerald-300"></strong></p>
+        <p class="text-xs text-white/55">Platba byla ověřena u Stripe, stav je <strong>Zaplaceno</strong> a sklad byl aktualizován.</p>
         <div class="pt-4 flex justify-center gap-3">
           <a href="obchod.html" class="liquid-btn-primary px-6 py-3 rounded-2xl text-sm">Zpět do obchodu</a>
           <a href="ucet.html" class="liquid-btn px-6 py-3 rounded-2xl text-sm">Moje objednávky</a>
@@ -149,8 +134,6 @@
 
   <script src="app.js"></script>
   <script>
-    let createdOrderId = null;
-
     function updateSummary() {
       const cart = getCart();
       const box = document.getElementById("checkout-items");
@@ -188,65 +171,73 @@
 
       const btn = document.getElementById("submit-order-btn");
       btn.disabled = true;
-      btn.textContent = "Ukládám objednávku...";
+      btn.textContent = "Připravuji Stripe platbu...";
 
-      const shipMethod = document.querySelector('input[name="shipping"]:checked')?.value || "zasilkovna";
-      const { data, error } = await sb.rpc("create_stone_order", {
-        p_customer_name: document.getElementById("c-name").value.trim(),
-        p_customer_email: document.getElementById("c-email").value.trim(),
-        p_customer_phone: document.getElementById("c-phone").value.trim(),
-        p_shipping_address: document.getElementById("c-address").value.trim(),
-        p_shipping_city: document.getElementById("c-city").value.trim(),
-        p_shipping_zip: document.getElementById("c-zip").value.trim(),
-        p_shipping_method: shipMethod,
-        p_note: document.getElementById("c-note").value.trim(),
-        p_items: cart.map(i => ({ product_id: i.id, quantity: i.qty })),
-      });
+      try {
+        const shipMethod = document.querySelector('input[name="shipping"]:checked')?.value || "zasilkovna";
+        const { data, error } = await sb.rpc("create_stone_order", {
+          p_customer_name: document.getElementById("c-name").value.trim(),
+          p_customer_email: document.getElementById("c-email").value.trim(),
+          p_customer_phone: document.getElementById("c-phone").value.trim(),
+          p_shipping_address: document.getElementById("c-address").value.trim(),
+          p_shipping_city: document.getElementById("c-city").value.trim(),
+          p_shipping_zip: document.getElementById("c-zip").value.trim(),
+          p_shipping_method: shipMethod,
+          p_note: document.getElementById("c-note").value.trim(),
+          p_items: cart.map(i => ({ product_id: i.id, quantity: i.qty })),
+        });
+        if (error) throw error;
 
-      if (error) {
+        // Zavoláme Netlify Function, která vytvoří Stripe Checkout Session
+        const res = await fetch("/.netlify/functions/stripe-checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order_id: data.order_id }),
+        });
+        const stripeRes = await res.json();
+        if (!res.ok || !stripeRes.url) {
+          throw new Error(stripeRes.error || "Nepodařilo se spojit se Stripe");
+        }
+
+        // Reálné přesměrování na Stripe Checkout!
+        window.location.href = stripeRes.url;
+      } catch (err) {
         btn.disabled = false;
-        btn.textContent = "Přejít k testovací platební bráně →";
-        return showToast(error.message, "error");
+        btn.textContent = "Zaplatit přes Stripe (Test Mode) →";
+        showToast(err.message, "error");
       }
-
-      createdOrderId = data.order_id;
-      document.getElementById("pay-order-num").textContent = data.order_number;
-      document.getElementById("pay-amount").textContent = fmtPrice(data.total_price);
-      document.getElementById("checkout-step").classList.add("hidden");
-      document.getElementById("payment-step").classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    async function confirmTestPayment() {
-      if (!createdOrderId) return;
-      const btn = document.getElementById("btn-pay-now");
-      btn.disabled = true;
-      btn.textContent = "Zpracovávám platbu...";
-
-      const { data, error } = await sb.rpc("complete_test_payment", { p_order_id: createdOrderId });
-      if (error) {
-        btn.disabled = false;
-        btn.textContent = "✅ Simulovat zaplacení";
-        return showToast(error.message, "error");
-      }
-
-      saveCart([]);
-      document.getElementById("done-order-num").textContent = data.order_number;
-      document.getElementById("payment-step").classList.add("hidden");
-      document.getElementById("success-step").classList.remove("hidden");
-    }
-
-    function cancelTestPayment() {
-      saveCart([]);
-      showToast("Objednávka byla uložena jako čekající na platbu.");
-      window.location.href = "ucet.html";
     }
 
     async function initCheckout() {
       await initShell("");
+      const params = new URLSearchParams(window.location.search);
+
+      // Návrat po úspěšné platbě ze Stripe
+      if (params.get("stripe_success") === "1" && params.get("session_id")) {
+        document.getElementById("checkout-step").classList.add("hidden");
+        document.getElementById("verifying-step").classList.remove("hidden");
+
+        const res = await fetch(`/.netlify/functions/stripe-verify?session_id=${encodeURIComponent(params.get("session_id"))}`);
+        const data = await res.json();
+        document.getElementById("verifying-step").classList.add("hidden");
+
+        if (res.ok && data.paid) {
+          saveCart([]);
+          document.getElementById("done-order-num").textContent = data.order_number;
+          document.getElementById("success-step").classList.remove("hidden");
+        } else {
+          document.getElementById("checkout-step").classList.remove("hidden");
+          showToast(data.error || "Ověření platby se nezdařilo.", "error");
+        }
+        return;
+      }
+
+      if (params.get("stripe_cancel") === "1") {
+        document.getElementById("cancel-banner").classList.remove("hidden");
+      }
+
       updateSummary();
 
-      // Pokud je uživatel přihlášený, předvyplníme údaje
       const { data: { session } } = await sb.auth.getSession();
       if (session?.user) {
         const { data: prof } = await sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
