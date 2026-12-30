@@ -15,12 +15,10 @@
   <main class="max-w-6xl mx-auto px-4 pt-10">
     <h1 class="text-3xl md:text-4xl font-extrabold mb-8">Pokladna</h1>
 
-    <!-- ZPRÁVA PŘI ZRUŠENÍ PLATBY -->
     <div id="cancel-banner" class="hidden liquid-glass border-amber-400/40 rounded-2xl p-4 mb-6 text-sm text-amber-200">
-      ⚠️ Platba na Stripe byla zrušena. Objednávku můžete zkusit odeslat znovu nebo upravit košík.
+      ⚠️ Platba na Stripe byla zrušena. Můžete ji zkusit znovu nebo upravit objednávku.
     </div>
 
-    <!-- KROK 1: FORMULÁŘ OBJEDNÁVKY -->
     <div id="checkout-step" class="grid lg:grid-cols-12 gap-8">
       <form id="order-form" onsubmit="submitOrder(event)" class="lg:col-span-7 space-y-6">
         <div class="liquid-glass rounded-3xl p-6 space-y-4">
@@ -35,47 +33,47 @@
             <input id="c-address" required placeholder="Ulice a číslo popisné *" class="liquid-input rounded-2xl px-4 py-3 text-sm" />
             <input id="c-city" required placeholder="Město *" class="liquid-input rounded-2xl px-4 py-3 text-sm" />
           </div>
-          <textarea id="c-note" rows="2" placeholder="Poznámka k objednávce..." class="liquid-input w-full rounded-2xl px-4 py-3 text-sm"></textarea>
+          <textarea id="c-note" rows="2" placeholder="Poznámka (např. název výdejního místa Zásilkovny, dárkové balení)..." class="liquid-input w-full rounded-2xl px-4 py-3 text-sm"></textarea>
         </div>
 
         <div class="liquid-glass rounded-3xl p-6 space-y-3">
-          <h2 class="text-lg font-bold">2. Způsob dopravy</h2>
+          <h2 class="text-lg font-bold">2. Způsob dopravy (zdarma od 1 500 Kč)</h2>
           <label class="liquid-glass rounded-2xl p-4 flex items-center justify-between cursor-pointer">
             <div class="flex items-center gap-3">
-              <input type="radio" name="shipping" value="zasilkovna" onchange="updateSummary()" checked class="accent-emerald-400" />
+              <input type="radio" name="shipping" value="balikovna" onchange="updateSummary()" checked class="accent-emerald-400" />
               <div>
-                <div class="font-semibold text-sm">Zásilkovna / Výdejní místo</div>
-                <div class="text-xs text-white/55">Do 15 kg (zdarma od 5 000 Kč)</div>
+                <div class="font-semibold text-sm">Balíkovna České pošty</div>
+                <div class="text-xs text-white/55">Výdejní místa a boxy po celé ČR</div>
               </div>
             </div>
-            <span class="font-bold text-sm">89 Kč</span>
+            <span class="font-bold text-sm">69 Kč</span>
+          </label>
+          <label class="liquid-glass rounded-2xl p-4 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-3">
+              <input type="radio" name="shipping" value="zasilkovna" onchange="updateSummary()" class="accent-emerald-400" />
+              <div>
+                <div class="font-semibold text-sm">Zásilkovna / Z-BOX</div>
+                <div class="text-xs text-white/55">Pečlivě zabalený balíček do 2 dnů</div>
+              </div>
+            </div>
+            <span class="font-bold text-sm">79 Kč</span>
           </label>
           <label class="liquid-glass rounded-2xl p-4 flex items-center justify-between cursor-pointer">
             <div class="flex items-center gap-3">
               <input type="radio" name="shipping" value="kuryr" onchange="updateSummary()" class="accent-emerald-400" />
               <div>
-                <div class="font-semibold text-sm">PPL / DPD Kurýr na adresu</div>
-                <div class="text-xs text-white/55">Doručení do 48 hodin (zdarma od 5 000 Kč)</div>
+                <div class="font-semibold text-sm">Kurýr na adresu</div>
+                <div class="text-xs text-white/55">Doručení přímo do ruky v bublinkové krabičce</div>
               </div>
             </div>
-            <span class="font-bold text-sm">169 Kč</span>
-          </label>
-          <label class="liquid-glass rounded-2xl p-4 flex items-center justify-between cursor-pointer">
-            <div class="flex items-center gap-3">
-              <input type="radio" name="shipping" value="paleta" onchange="updateSummary()" class="accent-emerald-400" />
-              <div>
-                <div class="font-semibold text-sm">Paletová přeprava</div>
-                <div class="text-xs text-white/55">Pro těžké solitéry a větší množství pytlů</div>
-              </div>
-            </div>
-            <span class="font-bold text-sm">690 Kč</span>
+            <span class="font-bold text-sm">129 Kč</span>
           </label>
           <label class="liquid-glass rounded-2xl p-4 flex items-center justify-between cursor-pointer">
             <div class="flex items-center gap-3">
               <input type="radio" name="shipping" value="osobni" onchange="updateSummary()" class="accent-emerald-400" />
               <div>
-                <div class="font-semibold text-sm">Osobní odběr na skladě</div>
-                <div class="text-xs text-white/55">Zdarma</div>
+                <div class="font-semibold text-sm">Osobní odběr</div>
+                <div class="text-xs text-white/55">Po domluvě zdarma</div>
               </div>
             </div>
             <span class="font-bold text-sm text-emerald-300">Zdarma</span>
@@ -107,7 +105,7 @@
       </div>
     </div>
 
-    <!-- KROK 2: OVĚŘENÍ PO NÁVRATU ZE STRIPE -->
+    <!-- OVĚŘENÍ -->
     <div id="verifying-step" class="hidden max-w-xl mx-auto text-center">
       <div class="liquid-glass-strong rounded-[2rem] p-10 space-y-3">
         <div class="text-3xl animate-spin inline-block">⏳</div>
@@ -115,15 +113,15 @@
       </div>
     </div>
 
-    <!-- KROK 3: POTVRZENÍ OBJEDNÁVKY -->
+    <!-- ÚSPĚCH -->
     <div id="success-step" class="hidden max-w-xl mx-auto text-center">
       <div class="liquid-glass-strong rounded-[2rem] p-10 space-y-4">
-        <div class="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl mx-auto">✨</div>
+        <div class="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl mx-auto">💎</div>
         <h2 class="text-3xl font-extrabold">Objednávka zaplacena!</h2>
         <p class="text-sm text-white/70">Číslo objednávky: <strong id="done-order-num" class="text-emerald-300"></strong></p>
         <p class="text-xs text-white/55">Platba byla ověřena u Stripe, stav je <strong>Zaplaceno</strong> a sklad byl aktualizován.</p>
         <div class="pt-4 flex justify-center gap-3">
-          <a href="obchod.html" class="liquid-btn-primary px-6 py-3 rounded-2xl text-sm">Zpět do obchodu</a>
+          <a href="obchod.html" class="liquid-btn-primary px-6 py-3 rounded-2xl text-sm">Zpět do sbírky</a>
           <a href="ucet.html" class="liquid-btn px-6 py-3 rounded-2xl text-sm">Moje objednávky</a>
         </div>
       </div>
@@ -138,15 +136,15 @@
       const cart = getCart();
       const box = document.getElementById("checkout-items");
       if (cart.length === 0) {
-        box.innerHTML = `<div class="text-sm text-white/50 py-6 text-center">Košík je prázdný. <a href="obchod.html" class="text-emerald-300 underline">Vybrat kameny</a></div>`;
+        box.innerHTML = `<div class="text-sm text-white/50 py-6 text-center">Košík je prázdný. <a href="obchod.html" class="text-emerald-300 underline">Vybrat kamínky</a></div>`;
         document.getElementById("submit-order-btn").disabled = true;
         return;
       }
 
       const sub = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const shipMethod = document.querySelector('input[name="shipping"]:checked')?.value || "zasilkovna";
+      const shipMethod = document.querySelector('input[name="shipping"]:checked')?.value || "balikovna";
       let shipPrice = SHIPPING_MAP[shipMethod]?.price ?? 0;
-      if (sub >= 5000 && (shipMethod === "zasilkovna" || shipMethod === "kuryr")) shipPrice = 0;
+      if (sub >= 1500 && ["balikovna", "zasilkovna", "kuryr"].includes(shipMethod)) shipPrice = 0;
 
       box.innerHTML = cart.map(i => `
         <div class="flex items-center gap-3 text-sm">
@@ -174,7 +172,7 @@
       btn.textContent = "Připravuji Stripe platbu...";
 
       try {
-        const shipMethod = document.querySelector('input[name="shipping"]:checked')?.value || "zasilkovna";
+        const shipMethod = document.querySelector('input[name="shipping"]:checked')?.value || "balikovna";
         const { data, error } = await sb.rpc("create_stone_order", {
           p_customer_name: document.getElementById("c-name").value.trim(),
           p_customer_email: document.getElementById("c-email").value.trim(),
@@ -188,7 +186,6 @@
         });
         if (error) throw error;
 
-        // Zavoláme Netlify Function, která vytvoří Stripe Checkout Session
         const res = await fetch("/.netlify/functions/stripe-checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -199,7 +196,6 @@
           throw new Error(stripeRes.error || "Nepodařilo se spojit se Stripe");
         }
 
-        // Reálné přesměrování na Stripe Checkout!
         window.location.href = stripeRes.url;
       } catch (err) {
         btn.disabled = false;
@@ -212,7 +208,6 @@
       await initShell("");
       const params = new URLSearchParams(window.location.search);
 
-      // Návrat po úspěšné platbě ze Stripe
       if (params.get("stripe_success") === "1" && params.get("session_id")) {
         document.getElementById("checkout-step").classList.add("hidden");
         document.getElementById("verifying-step").classList.remove("hidden");
