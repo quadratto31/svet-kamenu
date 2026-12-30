@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sbírka kamenů • Svět Kamenů</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="navbar-host"></div>
+
+  <main class="max-w-7xl mx-auto px-4 pt-10">
+    <div class="mb-8">
+      <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight">Sbírka kamenů & minerálů</h1>
+      <p class="text-sm text-white/65 mt-2">Pravé křemeny, křišťály, tromlované kamínky a přírodní drúzy. Filtrujte podle druhu, barvy nebo naleziště.</p>
+    </div>
+
+    <!-- FILTRAČNÍ PANEL -->
+    <div class="liquid-glass rounded-3xl p-4 md:p-6 mb-8 space-y-4">
+      <div class="grid md:grid-cols-12 gap-3">
+        <input id="f-search" type="text" oninput="applyFilters()" placeholder="🔍 Hledat křemen, ametyst, naleziště..." class="liquid-input md:col-span-5 rounded-2xl px-4 py-3 text-sm" />
+        <select id="f-color" onchange="applyFilters()" class="liquid-input md:col-span-3 rounded-2xl px-4 py-3 text-sm">
+          <option value="">Všechny barvy</option>
+        </select>
+        <select id="f-sort" onchange="applyFilters()" class="liquid-input md:col-span-2 rounded-2xl px-4 py-3 text-sm">
+          <option value="newest">Nejnovější</option>
+          <option value="price_asc">Nejlevnější</option>
+          <option value="price_desc">Nejdražší</option>
+        </select>
+        <label class="liquid-glass md:col-span-2 rounded-2xl px-4 py-3 flex items-center justify-center gap-2 text-xs cursor-pointer">
+          <input id="f-stock" type="checkbox" onchange="applyFilters()" class="accent-emerald-400 w-4 h-4" />
+          <span>Jen skladem</span>
+        </label>
+      </div>
+      <div id="cat-pills" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- VÝSLEDKY -->
+    <div id="shop-count" class="text-xs text-white/55 mb-4"></div>
+    <div id="shop-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+  </main>
+
+  <!-- LIQUID GLASS DETAIL KAMÍNKU MODAL -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 md:p-6 overflow-y-auto">
+    <div class="liquid-glass-strong rounded-[2rem] max-w-4xl w-full p-5 md:p-8 my-auto relative border border-white/25">
+      <button onclick="closeDetail()" class="liquid-btn w-10 h-10 rounded-2xl absolute top-4 right-4 z-10 text-sm">✕</button>
+      <div id="detail-content"></div>
+    </div>
+  </div>
+
+  <div id="footer-host"></div>
+
+  <script src="app.js"></script>
+  <script>
+    let allProducts = [];
+    let allCategories = [];
+    let selectedCat = "";
+    window._shopMap = {};
+
+    async function loadShop() {
+      await initShell("shop");
+      const params = new URLSearchParams(window.location.search);
+      selectedCat = params.get("kategorie") || "";
+      const openSlug = params.get("produkt");
+
+      const [{ data: cats }, { data: prods }] = await Promise.all([
+        sb.from("categories").select("*").order("sort_order"),
+        sb.from("products").select("*, categories(name, slug)").eq("is_active", true).order("created_at", { ascending: false }),
+      ]);
+
+      allCategories = cats || [];
+      allProducts = prods || [];
+      allProducts.forEach(p => window._shopMap[p.id] = p);
+
+      const colors = [...new Set(allProducts.map(p => p.color).filter(Boolean))].sort();
+      const colorSel = document.getElementById("f-color");
+      colors.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        colorSel.appendChild(opt);
+      });
+
+      renderCatPills();
+      applyFilters();
+
+      if (openSlug) {
+        const match = allProducts.find(p => p.slug === openSlug);
+        if (match) openDetail(match.id);
+      }
+    }
+
+    function renderCatPills() {
+      const box = document.getElementById("cat-pills");
+      const mkBtn = (slug, label) => `
+        <button onclick="selectCat('${slug}')" class="px-4 py-2 rounded-2xl text-xs font-semibold transition ${
+          selectedCat === slug ? "liquid-btn-primary" : "liquid-btn text-white/80"
+        }">${label}</button>
+      `;
+      box.innerHTML = mkBtn("", "Všechny kamínky") + allCategories.map(c => mkBtn(c.slug, c.name)).join("");
+    }
+
+    function selectCat(slug) {
+      selectedCat = slug;
+      renderCatPills();
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById("f-search").value.trim().toLowerCase();
+      const color = document.getElementById("f-color").value;
+      const sort = document.getElementById("f-sort").value;
+      const onlyStock = document.getElementById("f-stock").checked;
+
+      let list = allProducts.filter(p => {
+        if (selectedCat && p.categories?.slug !== selectedCat) return false;
+        if (color && p.color !== color) return false;
+        if (onlyStock && p.stock <= 0) return false;
+        if (q) {
+          const hay = `${p.name} ${p.subtitle || ""} ${p.description || ""} ${p.origin || ""} ${p.finish_type || ""} ${(p.usage_tags || []).join(" ")}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (sort === "price_asc") list.sort((a, b) => a.price - b.price);
+      else if (sort === "price_desc") list.sort((a, b) => b.price - a.price);
+
+      document.getElementById("shop-count").textContent = `Zobrazeno ${list.length} z ${allProducts.length} kamínků`;
+
+      const grid = document.getElementById("shop-grid");
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full liquid-glass rounded-3xl p-12 text-center text-white/60">Žádný kamínek neodpovídá vašemu filtru. Zkuste upravit hledání.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(p => `
+        <div class="liquid-card rounded-3xl p-4 flex flex-col">
+          <div onclick="openDetail('${p.id}')" class="cursor-pointer aspect-[4/3] rounded-2xl overflow-hidden bg-white/5 mb-3 relative">
+            <img src="${p.image_url || 'https://placehold.co/600x450/111/666?text=Kamen'}" class="w-full h-full object-cover hover:scale-105 transition duration-500" />
+            ${p.stock <= 0 ? `<div class="absolute inset-0 bg-black/60 flex items-center justify-center text-xs font-bold uppercase tracking-wider">Vyprodáno</div>` : ""}
+            ${p.stock === 1 ? `<span class="absolute top-2.5 right-2.5 liquid-glass-strong text-amber-300 text-[10px] font-bold px-2.5 py-1 rounded-full">Unikát 1/1</span>` : ""}
+            <span class="absolute bottom-2.5 right-2.5 liquid-glass-strong text-[11px] px-2.5 py-0.5 rounded-full">${p.weight_g || 50} g</span>
+          </div>
+          <div class="text-[11px] text-emerald-300/85 font-semibold">${p.categories?.name || "Minerál"} • ${p.origin || "Přírodní"}</div>
+          <h3 onclick="openDetail('${p.id}')" class="cursor-pointer font-bold text-base mt-0.5 hover:text-emerald-300 transition">${p.name}</h3>
+          <p class="text-xs text-white/55 mt-1 line-clamp-2 flex-1">${p.subtitle || p.description || ""}</p>
+          <div class="flex items-center justify-between pt-4 mt-3 border-t border-white/10">
+            <div>
+              ${p.old_price ? `<div class="text-[11px] text-white/40 line-through">${fmtPrice(p.old_price)}</div>` : ""}
+              <div class="text-lg font-extrabold">${fmtPrice(p.price)}</div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="openDetail('${p.id}')" class="liquid-btn px-3 py-2 rounded-xl text-xs">Detail</button>
+              <button onclick="addToCart(window._shopMap['${p.id}'], 1)" ${p.stock <= 0 ? "disabled" : ""} class="liquid-btn-primary px-3 py-2 rounded-xl text-xs disabled:opacity-40">+</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openDetail(id) {
+      const p = window._shopMap[id];
+      if (!p) return;
+      const tags = (p.usage_tags || []).map(t => `<span class="liquid-glass px-3 py-1 rounded-full text-xs text-white/80"># ${t}</span>`).join("");
+
+      document.getElementById("detail-content").innerHTML = `
+        <div class="grid md:grid-cols-2 gap-7 items-start">
+          <div class="space-y-3">
+            <div class="aspect-square rounded-3xl overflow-hidden bg-white/5 border border-white/15 relative">
+              <img src="${p.image_url || 'https://placehold.co/800x800/111/666?text=Kamen'}" class="w-full h-full object-cover" />
+              ${p.stock === 1 ? `<span class="absolute top-3 left-3 liquid-glass-strong text-amber-300 text-xs font-bold px-3 py-1 rounded-full">✨ Kupujete přesně tento kus (1/1)</span>` : ""}
+            </div>
+            <div class="flex flex-wrap gap-2">${tags}</div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">${p.categories?.name || "Sběratelský minerál"}</div>
+            <h2 class="text-2xl md:text-3xl font-extrabold">${p.name}</h2>
+            <p class="text-sm text-white/75 leading-relaxed">${p.description || p.subtitle || ""}</p>
+
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="liquid-glass rounded-2xl p-3"><span class="text-white/50 block">Hmotnost</span><strong>${p.weight_g || 50} g</strong></div>
+              <div class="liquid-glass rounded-2xl p-3"><span class="text-white/50 block">Velikost / rozměr</span><strong>${p.dimensions || "25–40 mm"}</strong></div>
+              <div class="liquid-glass rounded-2xl p-3"><span class="text-white/50 block">Zpracování</span><strong>${p.finish_type || "Přírodní"}</strong></div>
+              <div class="liquid-glass rounded-2xl p-3"><span class="text-white/50 block">Barva</span><strong>${p.color || "Přírodní"}</strong></div>
+              <div class="liquid-glass rounded-2xl p-3"><span class="text-white/50 block">Naleziště / původ</span><strong>${p.origin || "Neznámé"}</strong></div>
+              <div class="liquid-glass rounded-2xl p-3"><span class="text-white/50 block">Dostupnost</span><strong>${p.stock} ks skladem</strong></div>
+            </div>
+
+            <div class="liquid-glass rounded-2xl p-3.5 text-xs text-white/70">
+              💎 <strong>Tip pro sběratele:</strong> Každý kamínek před odesláním kontrolujeme a pečlivě balíme do bublinkové ochrany.
+            </div>
+
+            <div class="flex items-end justify-between pt-2">
+              <div>
+                ${p.old_price ? `<div class="text-xs text-white/40 line-through">${fmtPrice(p.old_price)}</div>` : ""}
+                <div class="text-3xl font-extrabold text-emerald-300">${fmtPrice(p.price)}</div>
+              </div>
+              <button onclick="toggleWishlist('${p.id}')" class="liquid-btn px-4 py-2.5 rounded-2xl text-xs">❤️ Do oblíbených</button>
+            </div>
+
+            <div class="flex gap-3 pt-1">
+              <input id="d-qty" type="number" min="1" max="${Math.max(1, p.stock)}" value="1" class="liquid-input w-20 rounded-2xl px-3 py-3 text-center font-bold" />
+              <button onclick="addDetailToCart('${p.id}')" ${p.stock <= 0 ? "disabled" : ""} class="liquid-btn-primary flex-1 py-3.5 rounded-2xl text-sm disabled:opacity-40">
+                ${p.stock > 0 ? "Přidat do košíku →" : "Momentálně vyprodáno"}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById("detail-modal").classList.remove("hidden");
+    }
+
+    function addDetailToCart(id) {
+      const qty = Math.max(1, parseInt(document.getElementById("d-qty").value) || 1);
+      addToCart(window._shopMap[id], qty);
+      closeDetail();
+    }
+
+    function closeDetail() {
+      document.getElementById("detail-modal").classList.add("hidden");
+    }
+
+    async function toggleWishlist(productId) {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return showToast("Pro uložení do oblíbených se prosím přihlaste.", "error");
+      const { data: ex } = await sb.from("wishlists").select("id").eq("user_id", session.user.id).eq("product_id", productId).maybeSingle();
+      if (ex) {
+        await sb.from("wishlists").delete().eq("id", ex.id);
+        showToast("Odebráno z oblíbených.");
+      } else {
+        await sb.from("wishlists").insert({ user_id: session.user.id, product_id: productId });
+        showToast("Uloženo do oblíbených ❤️");
+      }
+    }
+
+    loadShop();
+  </script>
+</body>
+</html>
