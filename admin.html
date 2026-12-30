@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administrace (/admin) • Svět Kamenů</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="navbar-host"></div>
+
+  <main class="max-w-7xl mx-auto px-4 pt-10">
+    <!-- ADMIN LOGIN (pokud není přihlášen) -->
+    <div id="admin-login-box" class="hidden max-w-md mx-auto">
+      <form onsubmit="adminLogin(event)" class="liquid-glass-strong rounded-[2rem] p-8 space-y-4">
+        <div class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Zabezpečená zóna</div>
+        <h1 class="text-2xl font-extrabold">Přihlášení do /admin</h1>
+        <input id="al-email" type="email" required placeholder="Admin e-mail" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+        <input id="al-pass" type="password" required placeholder="Heslo" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+        <button type="submit" class="liquid-btn-primary w-full py-3.5 rounded-2xl text-sm">Vstoupit do administrace →</button>
+      </form>
+    </div>
+
+    <!-- PŘÍSTUP ZAMÍTNUT (přihlášený běžný zákazník) -->
+    <div id="admin-denied-box" class="hidden max-w-lg mx-auto text-center liquid-glass-strong rounded-[2rem] p-10 space-y-4">
+      <div class="text-4xl">🔐</div>
+      <h1 class="text-2xl font-extrabold text-rose-300">Přístup pouze pro administrátora</h1>
+      <p class="text-sm text-white/65">Váš účet má roli zákazníka. Pro přístup do /admin je potřeba nastavit v Supabase tabulce <code>profiles</code> hodnotu <code>role = 'admin'</code>.</p>
+      <a href="obchod.html" class="liquid-btn px-6 py-3 rounded-2xl text-sm inline-block">Zpět do obchodu</a>
+    </div>
+
+    <!-- HLAVNÍ ADMIN DASHBOARD -->
+    <div id="admin-panel" class="hidden space-y-8">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Správa e-shopu</span>
+          <h1 class="text-3xl font-extrabold">Administrace Svět Kamenů</h1>
+        </div>
+        <div class="flex gap-2">
+          <a href="#sekce-objednavky" class="liquid-btn px-4 py-2.5 rounded-2xl text-xs">📦 Objednávky</a>
+          <a href="#sekce-kategorie" class="liquid-btn px-4 py-2.5 rounded-2xl text-xs">🏷️ Kategorie</a>
+        </div>
+      </div>
+
+      <!-- KPI STATISTIKY -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="liquid-glass rounded-3xl p-5">
+          <div class="text-xs text-white/55">Zaplacené tržby</div>
+          <div id="st-rev" class="text-2xl md:text-3xl font-extrabold text-emerald-300 mt-1">0 Kč</div>
+        </div>
+        <div class="liquid-glass rounded-3xl p-5">
+          <div class="text-xs text-white/55">Celkem objednávek</div>
+          <div id="st-ord" class="text-2xl md:text-3xl font-extrabold mt-1">0</div>
+        </div>
+        <div class="liquid-glass rounded-3xl p-5">
+          <div class="text-xs text-white/55">Aktivní / K vyřízení</div>
+          <div id="st-pend" class="text-2xl md:text-3xl font-extrabold text-amber-300 mt-1">0</div>
+        </div>
+        <div class="liquid-glass rounded-3xl p-5">
+          <div class="text-xs text-white/55">Nízký sklad (≤ 5 ks)</div>
+          <div id="st-low" class="text-2xl md:text-3xl font-extrabold text-rose-300 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- SPRÁVA PRODUKTŮ -->
+      <div class="grid lg:grid-cols-12 gap-7 items-start">
+        <!-- Formulář Přidat / Upravit kámen -->
+        <form id="prod-form" onsubmit="saveProduct(event)" class="lg:col-span-5 liquid-glass-strong rounded-3xl p-6 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 id="prod-form-title" class="text-lg font-bold">➕ Přidat nový kámen</h2>
+            <button type="button" id="cancel-edit-btn" onclick="resetProdForm()" class="hidden text-xs text-rose-300 hover:underline">Zrušit úpravu</button>
+          </div>
+          <input type="hidden" id="pf-id" />
+          <input type="hidden" id="pf-old-img-url" />
+          <input type="hidden" id="pf-old-img-path" />
+
+          <input id="pf-name" required placeholder="Název kamene *" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm" />
+          <select id="pf-cat" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm"></select>
+          <input id="pf-sub" placeholder="Krátký podtitul" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm" />
+          <textarea id="pf-desc" rows="3" placeholder="Detailní popis kamene..." class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm"></textarea>
+
+          <div class="grid grid-cols-2 gap-3">
+            <input id="pf-price" type="number" required min="0" placeholder="Cena (Kč) *" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
+            <input id="pf-old-price" type="number" min="0" placeholder="Původní cena (sleva)" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
+            <input id="pf-weight" type="number" step="0.1" value="25" placeholder="Hmotnost (kg)" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
+            <input id="pf-stock" type="number" min="0" value="10" placeholder="Skladem (ks)" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <input id="pf-fraction" placeholder="Frakce (16–32 mm)" class="liquid-input rounded-xl px-3 py-2 text-xs" />
+            <input id="pf-color" placeholder="Barva" class="liquid-input rounded-xl px-3 py-2 text-xs" />
+            <input id="pf-origin" placeholder="Původ" class="liquid-input rounded-xl px-3 py-2 text-xs" />
+          </div>
+
+          <input id="pf-tags" placeholder="Tagy použití (např. Zahrada, Jezírko, Akvárium)" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm" />
+
+          <div class="liquid-glass rounded-2xl p-3 space-y-2">
+            <label class="text-xs text-white/70 block">Fotka kamene (nahraje se do Supabase Storage)</label>
+            <input id="pf-file" type="file" accept="image/*" class="text-xs text-white/75 w-full" />
+            <input id="pf-img-url" placeholder="...nebo vložte URL obrázku" class="liquid-input w-full rounded-xl px-3 py-2 text-xs" />
+          </div>
+
+          <div class="flex gap-5 text-xs pt-1">
+            <label class="flex items-center gap-2 cursor-pointer"><input id="pf-active" type="checkbox" checked class="accent-emerald-400" /> Aktivní v e-shopu</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input id="pf-featured" type="checkbox" class="accent-emerald-400" /> Doporučený na HP</label>
+          </div>
+
+          <button id="pf-submit" type="submit" class="liquid-btn-primary w-full py-3.5 rounded-2xl text-sm">Uložit kámen</button>
+        </form>
+
+        <!-- Seznam produktů -->
+        <div class="lg:col-span-7 liquid-glass rounded-3xl p-6 space-y-4">
+          <h2 class="text-lg font-bold">Katalog produktů (<span id="adm-prod-count">0</span>)</h2>
+          <div id="adm-products-list" class="space-y-3 max-h-[720px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- KATEGORIE -->
+      <div id="sekce-kategorie" class="liquid-glass rounded-3xl p-6 space-y-4">
+        <h2 class="text-lg font-bold">🏷️ Rychlé přidání kategorie</h2>
+        <form onsubmit="addCategory(event)" class="grid sm:grid-cols-12 gap-3">
+          <input id="cat-name" required placeholder="Název kategorie (např. Gabionové kameny)" class="liquid-input sm:col-span-4 rounded-2xl px-4 py-2.5 text-sm" />
+          <input id="cat-desc" placeholder="Krátký popis kategorie" class="liquid-input sm:col-span-6 rounded-2xl px-4 py-2.5 text-sm" />
+          <button type="submit" class="liquid-btn-primary sm:col-span-2 rounded-2xl py-2.5 text-sm">Přidat</button>
+        </form>
+      </div>
+
+      <!-- SPRÁVA OBJEDNÁVEK -->
+      <div id="sekce-objednavky" class="liquid-glass rounded-3xl p-6 space-y-4">
+        <h2 class="text-lg font-bold">📦 Objednávky zákazníků</h2>
+        <div id="adm-orders-list" class="space-y-4"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-host"></div>
+
+  <script src="app.js"></script>
+  <script>
+    window._admProds = {};
+    let admCategories = [];
+
+    function slugify(str) {
+      return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    }
+
+    // Komprese fotky před nahráním (max 1000px JPEG)
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const max = 1000;
+            let w = img.width, h = img.height;
+            if (w > max || h > max) {
+              if (w > h) { h = Math.round((h * max) / w); w = max; }
+              else { w = Math.round((w * max) / h); h = max; }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.85);
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function adminLogin(e) {
+      e.preventDefault();
+      const { error } = await sb.auth.signInWithPassword({
+        email: document.getElementById("al-email").value.trim(),
+        password: document.getElementById("al-pass").value,
+      });
+      if (error) return showToast("Neplatné přihlašovací údaje.", "error");
+      location.reload();
+    }
+
+    async function loadAdminData() {
+      const [{ data: cats }, { data: prods }, { data: orders }] = await Promise.all([
+        sb.from("categories").select("*").order("sort_order"),
+        sb.from("products").select("*, categories(name)").order("created_at", { ascending: false }),
+        sb.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }),
+      ]);
+
+      admCategories = cats || [];
+      const catSel = document.getElementById("pf-cat");
+      catSel.innerHTML = `<option value="">-- Bez kategorie --</option>` +
+        admCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+
+      const prodList = prods || [];
+      const ordList = orders || [];
+
+      // Statistiky
+      const rev = ordList.filter(o => o.payment_status === "paid").reduce((s, o) => s + o.total_price, 0);
+      const pend = ordList.filter(o => ["pending", "paid", "processing"].includes(o.status)).length;
+      const low = prodList.filter(p => (p.stock || 0) <= 5).length;
+
+      document.getElementById("st-rev").textContent = fmtPrice(rev);
+      document.getElementById("st-ord").textContent = ordList.length;
+      document.getElementById("st-pend").textContent = pend;
+      document.getElementById("st-low").textContent = low;
+      document.getElementById("adm-prod-count").textContent = prodList.length;
+
+      // Produkty
+      document.getElementById("adm-products-list").innerHTML = prodList.map(p => {
+        window._admProds[p.id] = p;
+        return `
+          <div class="liquid-glass rounded-2xl p-3.5 flex items-center gap-3.5">
+            <img src="${p.image_url || 'https://placehold.co/100x100/111/666'}" class="w-16 h-16 rounded-xl object-cover shrink-0 border border-white/15" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm truncate">${p.name}</span>
+                ${!p.is_active ? `<span class="text-[10px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full">Skryto</span>` : ""}
+                ${p.is_featured ? `<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">Top</span>` : ""}
+              </div>
+              <div class="text-xs text-white/55">${p.categories?.name || "—"} • Sklad: <strong class="${p.stock <= 5 ? 'text-rose-300' : 'text-white'}">${p.stock} ks</strong> • ${fmtPrice(p.price)}</div>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="editProduct('${p.id}')" class="liquid-btn px-3 py-1.5 rounded-xl text-xs">Upravit</button>
+              <button onclick="deleteProduct('${p.id}')" class="liquid-btn px-3 py-1.5 rounded-xl text-xs text-rose-300">Smazat</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Objednávky
+      document.getElementById("adm-orders-list").innerHTML = ordList.length === 0
+        ? `<div class="text-sm text-white/50">Zatím žádné objednávky.</div>`
+        : ordList.map(o => {
+          const st = STATUS_MAP[o.status] || STATUS_MAP.pending;
+          const itemsHtml = (o.order_items || []).map(i => `${i.product_name} × ${i.quantity}`).join(", ");
+          const opts = Object.entries(STATUS_MAP).map(([k, v]) => `<option value="${k}" ${o.status === k ? "selected" : ""}>${v.label}</option>`).join("");
+          return `
+            <div class="liquid-glass rounded-2xl p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span class="font-extrabold text-base">${o.order_number}</span>
+                  <span class="text-xs text-white/50 ml-2">${new Date(o.created_at).toLocaleString("cs-CZ")}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] px-2.5 py-1 rounded-full border ${st.cls}">${st.label}</span>
+                  <span class="font-extrabold text-emerald-300">${fmtPrice(o.total_price)}</span>
+                </div>
+              </div>
+              <div class="grid md:grid-cols-2 gap-3 text-xs text-white/75">
+                <div>
+                  <strong>Zákazník:</strong> ${o.customer_name} (${o.customer_email}, ${o.customer_phone})<br>
+                  <strong>Adresa:</strong> ${o.shipping_address}, ${o.shipping_city} ${o.shipping_zip} (${SHIPPING_MAP[o.shipping_method]?.label || o.shipping_method})
+                </div>
+                <div>
+                  <strong>Položky:</strong> ${itemsHtml}<br>
+                  ${o.note ? `<strong>Poznámka:</strong> ${o.note}` : ""}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                <select id="ost-${o.id}" class="liquid-input rounded-xl px-3 py-2 text-xs">${opts}</select>
+                <input id="otrk-${o.id}" value="${o.tracking_number || ""}" placeholder="Sledovací číslo zásilky" class="liquid-input rounded-xl px-3 py-2 text-xs flex-1 min-w-[180px]" />
+                <button onclick="updateOrderStatus('${o.id}')" class="liquid-btn-primary px-4 py-2 rounded-xl text-xs">Uložit stav</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+    }
+
+    function editProduct(id) {
+      const p = window._admProds[id];
+      if (!p) return;
+      document.getElementById("prod-form-title").textContent = `✏️ Upravit: ${p.name}`;
+      document.getElementById("cancel-edit-btn").classList.remove("hidden");
+      document.getElementById("pf-id").value = p.id;
+      document.getElementById("pf-old-img-url").value = p.image_url || "";
+      document.getElementById("pf-old-img-path").value = p.image_path || "";
+      document.getElementById("pf-name").value = p.name;
+      document.getElementById("pf-cat").value = p.category_id || "";
+      document.getElementById("pf-sub").value = p.subtitle || "";
+      document.getElementById("pf-desc").value = p.description || "";
+      document.getElementById("pf-price").value = p.price;
+      document.getElementById("pf-old-price").value = p.old_price || "";
+      document.getElementById("pf-weight").value = p.weight_kg || 25;
+      document.getElementById("pf-stock").value = p.stock;
+      document.getElementById("pf-fraction").value = p.fraction || "";
+      document.getElementById("pf-color").value = p.color || "";
+      document.getElementById("pf-origin").value = p.origin || "";
+      document.getElementById("pf-tags").value = (p.usage_tags || []).join(", ");
+      document.getElementById("pf-img-url").value = p.image_url || "";
+      document.getElementById("pf-active").checked = !!p.is_active;
+      document.getElementById("pf-featured").checked = !!p.is_featured;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetProdForm() {
+      document.getElementById("prod-form").reset();
+      document.getElementById("pf-id").value = "";
+      document.getElementById("pf-old-img-url").value = "";
+      document.getElementById("pf-old-img-path").value = "";
+      document.getElementById("prod-form-title").textContent = "➕ Přidat nový kámen";
+      document.getElementById("cancel-edit-btn").classList.add("hidden");
+    }
+
+    async function saveProduct(e) {
+      e.preventDefault();
+      const btn = document.getElementById("pf-submit");
+      btn.disabled = true;
+      btn.textContent = "Ukládám...";
+
+      try {
+        const id = document.getElementById("pf-id").value;
+        let imageUrl = document.getElementById("pf-img-url").value.trim() || document.getElementById("pf-old-img-url").value;
+        let imagePath = document.getElementById("pf-old-img-path").value;
+
+        const file = document.getElementById("pf-file").files[0];
+        if (file) {
+          const blob = await compressImage(file);
+          const filePath = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+          const { error: upErr } = await sb.storage.from("stones").upload(filePath, blob, { contentType: "image/jpeg" });
+          if (upErr) throw upErr;
+          const { data: pub } = sb.storage.from("stones").getPublicUrl(filePath);
+          imageUrl = pub.publicUrl;
+          imagePath = filePath;
+        }
+
+        const name = document.getElementById("pf-name").value.trim();
+        const oldP = document.getElementById("pf-old-price").value.trim();
+        const tagsRaw = document.getElementById("pf-tags").value;
+        const payload = {
+          name,
+          category_id: document.getElementById("pf-cat").value || null,
+          subtitle: document.getElementById("pf-sub").value.trim(),
+          description: document.getElementById("pf-desc").value.trim(),
+          price: parseInt(document.getElementById("pf-price").value) || 0,
+          old_price: oldP ? parseInt(oldP) : null,
+          weight_kg: parseFloat(document.getElementById("pf-weight").value) || 25,
+          stock: parseInt(document.getElementById("pf-stock").value) || 0,
+          fraction: document.getElementById("pf-fraction").value.trim(),
+          color: document.getElementById("pf-color").value.trim(),
+          origin: document.getElementById("pf-origin").value.trim(),
+          usage_tags: tagsRaw.split(",").map(t => t.trim()).filter(Boolean),
+          image_url: imageUrl || null,
+          image_path: imagePath || null,
+          is_active: document.getElementById("pf-active").checked,
+          is_featured: document.getElementById("pf-featured").checked,
+        };
+
+        if (id) {
+          const { error } = await sb.from("products").update(payload).eq("id", id);
+          if (error) throw error;
+          showToast("Kámen upraven!");
+        } else {
+          payload.slug = `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`;
+          const { error } = await sb.from("products").insert(payload);
+          if (error) throw error;
+          showToast("Kámen přidán do e-shopu!");
+        }
+        resetProdForm();
+        await loadAdminData();
+      } catch (err) {
+        showToast(err.message || "Chyba při ukládání", "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Uložit kámen";
+      }
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm("Opravdu chcete tento kámen smazat?")) return;
+      const p = window._admProds[id];
+      if (p?.image_path) {
+        await sb.storage.from("stones").remove([p.image_path]);
+      }
+      const { error } = await sb.from("products").delete().eq("id", id);
+      if (error) return showToast(error.message, "error");
+      showToast("Kámen smazán.");
+      loadAdminData();
+    }
+
+    async function addCategory(e) {
+      e.preventDefault();
+      const name = document.getElementById("cat-name").value.trim();
+      const { error } = await sb.from("categories").insert({
+        name,
+        slug: slugify(name),
+        description: document.getElementById("cat-desc").value.trim(),
+        sort_order: admCategories.length + 1,
+      });
+      if (error) return showToast(error.message, "error");
+      e.target.reset();
+      showToast("Kategorie přidána!");
+      loadAdminData();
+    }
+
+    async function updateOrderStatus(orderId) {
+      const status = document.getElementById(`ost-${orderId}`).value;
+      const tracking = document.getElementById(`otrk-${orderId}`).value.trim();
+      const upd = { status, tracking_number: tracking || null };
+      if (status === "paid") upd.payment_status = "paid";
+      const { error } = await sb.from("orders").update(upd).eq("id", orderId);
+      if (error) return showToast(error.message, "error");
+      showToast("Stav objednávky uložen!");
+      loadAdminData();
+    }
+
+    async function initAdmin() {
+      await initShell("");
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        document.getElementById("admin-login-box").classList.remove("hidden");
+        return;
+      }
+      const { data: prof } = await sb.from("profiles").select("role").eq("id", session.user.id).maybeSingle();
+      if (prof?.role !== "admin") {
+        document.getElementById("admin-denied-box").classList.remove("hidden");
+        return;
+      }
+      document.getElementById("admin-panel").classList.remove("hidden");
+      await loadAdminData();
+    }
+    initAdmin();
+  </script>
+</body>
+</html>
