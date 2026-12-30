@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Můj účet • Svět Kamenů</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="navbar-host"></div>
+
+  <main class="max-w-6xl mx-auto px-4 pt-10">
+    <!-- STAV: NEPŘIHLÁŠENÝ UŽIVATEL -->
+    <div id="auth-box" class="hidden max-w-md mx-auto">
+      <div class="liquid-glass-strong rounded-[2rem] p-7 md:p-8 space-y-6">
+        <div class="flex rounded-2xl p-1 liquid-glass">
+          <button id="tab-login-btn" onclick="switchAuthTab('login')" class="flex-1 py-2.5 rounded-xl text-sm font-semibold liquid-btn-primary">Přihlášení</button>
+          <button id="tab-reg-btn" onclick="switchAuthTab('register')" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/75">Registrace</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <h1 class="text-2xl font-extrabold">Vítejte zpět</h1>
+          <input id="l-email" type="email" required placeholder="E-mail" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+          <input id="l-pass" type="password" required placeholder="Heslo" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+          <button type="submit" class="liquid-btn-primary w-full py-3.5 rounded-2xl text-sm">Přihlásit se →</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" onsubmit="handleRegister(event)" class="hidden space-y-4">
+          <h1 class="text-2xl font-extrabold">Nový účet</h1>
+          <input id="r-name" required placeholder="Celé jméno" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+          <input id="r-email" type="email" required placeholder="E-mail" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+          <input id="r-pass" type="password" minlength="6" required placeholder="Heslo (min. 6 znaků)" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+          <button type="submit" class="liquid-btn-primary w-full py-3.5 rounded-2xl text-sm">Vytvořit účet →</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- STAV: PŘIHLÁŠENÝ UŽIVATEL -->
+    <div id="account-box" class="hidden space-y-8">
+      <div class="liquid-glass-strong rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="text-xs text-emerald-300 font-semibold uppercase tracking-wider">Zákaznický účet</div>
+          <h1 id="acc-greeting" class="text-2xl md:text-3xl font-extrabold mt-1">Můj účet</h1>
+          <p id="acc-email" class="text-xs text-white/60 mt-0.5"></p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a id="acc-admin-btn" href="admin.html" class="hidden liquid-btn-primary px-4 py-2.5 rounded-2xl text-xs">⚙️ Otevřít Admin (/admin)</a>
+          <button onclick="handleLogout()" class="liquid-btn px-4 py-2.5 rounded-2xl text-xs text-rose-300">Odhlásit se</button>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-12 gap-7">
+        <!-- Profil & Adresa -->
+        <form onsubmit="saveProfile(event)" class="lg:col-span-5 liquid-glass rounded-3xl p-6 space-y-4 h-fit">
+          <h2 class="text-lg font-bold">Doručovací údaje</h2>
+          <input id="p-name" placeholder="Jméno a příjmení" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+          <input id="p-phone" placeholder="Telefon" class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+          <input id="p-address" placeholder="Ulice a č.p." class="liquid-input w-full rounded-2xl px-4 py-3 text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <input id="p-city" placeholder="Město" class="liquid-input rounded-2xl px-4 py-3 text-sm" />
+            <input id="p-zip" placeholder="PSČ" class="liquid-input rounded-2xl px-4 py-3 text-sm" />
+          </div>
+          <button type="submit" class="liquid-btn-primary w-full py-3 rounded-2xl text-sm">Uložit údaje</button>
+        </form>
+
+        <!-- Objednávky & Oblíbené -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="liquid-glass rounded-3xl p-6 space-y-4">
+            <h2 class="text-lg font-bold">Moje objednávky</h2>
+            <div id="acc-orders" class="space-y-3"></div>
+          </div>
+
+          <div class="liquid-glass rounded-3xl p-6 space-y-4">
+            <h2 class="text-lg font-bold">❤️ Oblíbené kameny</h2>
+            <div id="acc-wishlist" class="grid sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-host"></div>
+
+  <script src="app.js"></script>
+  <script>
+    let currentSession = null;
+    window._wishMap = {};
+
+    function switchAuthTab(tab) {
+      const isLogin = tab === "login";
+      document.getElementById("login-form").classList.toggle("hidden", !isLogin);
+      document.getElementById("register-form").classList.toggle("hidden", isLogin);
+      document.getElementById("tab-login-btn").className = `flex-1 py-2.5 rounded-xl text-sm font-semibold ${isLogin ? "liquid-btn-primary" : "text-white/75"}`;
+      document.getElementById("tab-reg-btn").className = `flex-1 py-2.5 rounded-xl text-sm font-semibold ${!isLogin ? "liquid-btn-primary" : "text-white/75"}`;
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const { error } = await sb.auth.signInWithPassword({
+        email: document.getElementById("l-email").value.trim(),
+        password: document.getElementById("l-pass").value,
+      });
+      if (error) return showToast("Nesprávný e-mail nebo heslo.", "error");
+      showToast("Přihlášení úspěšné!");
+      location.reload();
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const fullName = document.getElementById("r-name").value.trim();
+      const { data, error } = await sb.auth.signUp({
+        email: document.getElementById("r-email").value.trim(),
+        password: document.getElementById("r-pass").value,
+        options: { data: { full_name: fullName } },
+      });
+      if (error) return showToast(error.message, "error");
+      if (data.session) {
+        showToast("Účet vytvořen a přihlášen!");
+        location.reload();
+      } else {
+        showToast("Účet vytvořen! Potvrďte e-mail nebo se přihlaste.");
+        switchAuthTab("login");
+      }
+    }
+
+    async function handleLogout() {
+      await sb.auth.signOut();
+      location.reload();
+    }
+
+    async function saveProfile(e) {
+      e.preventDefault();
+      const { error } = await sb.from("profiles").update({
+        full_name: document.getElementById("p-name").value.trim(),
+        phone: document.getElementById("p-phone").value.trim(),
+        address: document.getElementById("p-address").value.trim(),
+        city: document.getElementById("p-city").value.trim(),
+        zip: document.getElementById("p-zip").value.trim(),
+      }).eq("id", currentSession.user.id);
+      if (error) return showToast(error.message, "error");
+      showToast("Profil uložen!");
+    }
+
+    async function payPendingOrder(orderId) {
+      const { error } = await sb.rpc("complete_test_payment", { p_order_id: orderId });
+      if (error) return showToast(error.message, "error");
+      showToast("Testovací platba proběhla úspěšně!");
+      loadAccountData();
+    }
+
+    async function removeWish(wishId) {
+      await sb.from("wishlists").delete().eq("id", wishId);
+      showToast("Odebráno z oblíbených.");
+      loadAccountData();
+    }
+
+    async function loadAccountData() {
+      const uid = currentSession.user.id;
+      const { data: prof } = await sb.from("profiles").select("*").eq("id", uid).maybeSingle();
+      if (prof) {
+        document.getElementById("acc-greeting").textContent = prof.full_name ? `Ahoj, ${prof.full_name}` : "Můj účet";
+        document.getElementById("acc-email").textContent = prof.email || currentSession.user.email;
+        document.getElementById("p-name").value = prof.full_name || "";
+        document.getElementById("p-phone").value = prof.phone || "";
+        document.getElementById("p-address").value = prof.address || "";
+        document.getElementById("p-city").value = prof.city || "";
+        document.getElementById("p-zip").value = prof.zip || "";
+        if (prof.role === "admin") document.getElementById("acc-admin-btn").classList.remove("hidden");
+      }
+
+      const { data: orders } = await sb
+        .from("orders")
+        .select("*, order_items(*)")
+        .eq("user_id", uid)
+        .order("created_at", { ascending: false });
+
+      const ordBox = document.getElementById("acc-orders");
+      if (!orders || orders.length === 0) {
+        ordBox.innerHTML = `<div class="text-sm text-white/50">Zatím jste nevytvořili žádnou objednávku.</div>`;
+      } else {
+        ordBox.innerHTML = orders.map(o => {
+          const st = STATUS_MAP[o.status] || STATUS_MAP.pending;
+          const itemsTxt = (o.order_items || []).map(i => `${i.product_name} (${i.quantity}×)`).join(", ");
+          return `
+            <div class="liquid-glass rounded-2xl p-4 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold text-sm">${o.order_number}</span>
+                  <span class="text-xs text-white/45 ml-2">${new Date(o.created_at).toLocaleDateString("cs-CZ")}</span>
+                </div>
+                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full border ${st.cls}">${st.label}</span>
+              </div>
+              <div class="text-xs text-white/65">${itemsTxt}</div>
+              ${o.tracking_number ? `<div class="text-xs text-sky-300">Sledovací číslo: <strong>${o.tracking_number}</strong></div>` : ""}
+              <div class="flex items-center justify-between pt-2 border-t border-white/10">
+                <span class="font-extrabold text-emerald-300">${fmtPrice(o.total_price)}</span>
+                ${o.payment_status !== "paid" && o.status !== "cancelled" ? `<button onclick="payPendingOrder('${o.id}')" class="liquid-btn-primary px-3 py-1.5 rounded-xl text-xs">Zaplatit (Test)</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const { data: wishes } = await sb.from("wishlists").select("*, products(*)").eq("user_id", uid);
+      const wishBox = document.getElementById("acc-wishlist");
+      if (!wishes || wishes.length === 0) {
+        wishBox.innerHTML = `<div class="col-span-full text-sm text-white/50">Nemáte žádné uložené kameny.</div>`;
+      } else {
+        wishBox.innerHTML = wishes.filter(w => w.products).map(w => {
+          window._wishMap[w.products.id] = w.products;
+          return `
+            <div class="liquid-glass rounded-2xl p-3 flex items-center gap-3">
+              <img src="${w.products.image_url || 'https://placehold.co/80x80/111/666'}" class="w-14 h-14 rounded-xl object-cover" />
+              <div class="flex-1 min-w-0">
+                <div class="font-semibold text-sm truncate">${w.products.name}</div>
+                <div class="text-xs text-emerald-300 font-bold">${fmtPrice(w.products.price)}</div>
+                <div class="flex gap-2 mt-1.5">
+                  <button onclick="addToCart(window._wishMap['${w.products.id}'], 1)" class="text-[11px] text-emerald-300 hover:underline">+ Košík</button>
+                  <button onclick="removeWish('${w.id}')" class="text-[11px] text-rose-300/80 hover:underline">Odebrat</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    async function initAccount() {
+      await initShell("");
+      const { data: { session } } = await sb.auth.getSession();
+      currentSession = session;
+      if (!session) {
+        document.getElementById("auth-box").classList.remove("hidden");
+      } else {
+        document.getElementById("account-box").classList.remove("hidden");
+        await loadAccountData();
+      }
+    }
+    initAccount();
+  </script>
+</body>
+</html>
