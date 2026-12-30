@@ -13,7 +13,7 @@
   <div id="navbar-host"></div>
 
   <main class="max-w-7xl mx-auto px-4 pt-10">
-    <!-- ADMIN LOGIN (pokud není přihlášen) -->
+    <!-- ADMIN LOGIN -->
     <div id="admin-login-box" class="hidden max-w-md mx-auto">
       <form onsubmit="adminLogin(event)" class="liquid-glass-strong rounded-[2rem] p-8 space-y-4">
         <div class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Zabezpečená zóna</div>
@@ -24,19 +24,19 @@
       </form>
     </div>
 
-    <!-- PŘÍSTUP ZAMÍTNUT (přihlášený běžný zákazník) -->
+    <!-- PŘÍSTUP ZAMÍTNUT -->
     <div id="admin-denied-box" class="hidden max-w-lg mx-auto text-center liquid-glass-strong rounded-[2rem] p-10 space-y-4">
       <div class="text-4xl">🔐</div>
       <h1 class="text-2xl font-extrabold text-rose-300">Přístup pouze pro administrátora</h1>
-      <p class="text-sm text-white/65">Váš účet má roli zákazníka. Pro přístup do /admin je potřeba nastavit v Supabase tabulce <code>profiles</code> hodnotu <code>role = 'admin'</code>.</p>
+      <p class="text-sm text-white/65">Váš účet má roli zákazníka. Pro přístup do /admin nastavte v Supabase tabulce <code>profiles</code> hodnotu <code>role = 'admin'</code>.</p>
       <a href="obchod.html" class="liquid-btn px-6 py-3 rounded-2xl text-sm inline-block">Zpět do obchodu</a>
     </div>
 
-    <!-- HLAVNÍ ADMIN DASHBOARD -->
+    <!-- ADMIN DASHBOARD -->
     <div id="admin-panel" class="hidden space-y-8">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Správa e-shopu</span>
+          <span class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Správa sbírky & objednávek</span>
           <h1 class="text-3xl font-extrabold">Administrace Svět Kamenů</h1>
         </div>
         <div class="flex gap-2">
@@ -45,7 +45,7 @@
         </div>
       </div>
 
-      <!-- KPI STATISTIKY -->
+      <!-- STATISTIKY -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="liquid-glass rounded-3xl p-5">
           <div class="text-xs text-white/55">Zaplacené tržby</div>
@@ -56,51 +56,51 @@
           <div id="st-ord" class="text-2xl md:text-3xl font-extrabold mt-1">0</div>
         </div>
         <div class="liquid-glass rounded-3xl p-5">
-          <div class="text-xs text-white/55">Aktivní / K vyřízení</div>
+          <div class="text-xs text-white/55">K odeslání</div>
           <div id="st-pend" class="text-2xl md:text-3xl font-extrabold text-amber-300 mt-1">0</div>
         </div>
         <div class="liquid-glass rounded-3xl p-5">
-          <div class="text-xs text-white/55">Nízký sklad (≤ 5 ks)</div>
+          <div class="text-xs text-white/55">Poslední kusy (≤ 3 ks)</div>
           <div id="st-low" class="text-2xl md:text-3xl font-extrabold text-rose-300 mt-1">0</div>
         </div>
       </div>
 
-      <!-- SPRÁVA PRODUKTŮ -->
+      <!-- SPRÁVA KAMÍNKŮ -->
       <div class="grid lg:grid-cols-12 gap-7 items-start">
-        <!-- Formulář Přidat / Upravit kámen -->
         <form id="prod-form" onsubmit="saveProduct(event)" class="lg:col-span-5 liquid-glass-strong rounded-3xl p-6 space-y-3.5">
           <div class="flex items-center justify-between">
-            <h2 id="prod-form-title" class="text-lg font-bold">➕ Přidat nový kámen</h2>
+            <h2 id="prod-form-title" class="text-lg font-bold">💎 Přidat nový kamínek</h2>
             <button type="button" id="cancel-edit-btn" onclick="resetProdForm()" class="hidden text-xs text-rose-300 hover:underline">Zrušit úpravu</button>
           </div>
           <input type="hidden" id="pf-id" />
           <input type="hidden" id="pf-old-img-url" />
           <input type="hidden" id="pf-old-img-path" />
 
-          <input id="pf-name" required placeholder="Název kamene *" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm" />
+          <input id="pf-name" required placeholder="Název kamínku (např. Křišťál špice) *" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm" />
           <select id="pf-cat" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm"></select>
           <input id="pf-sub" placeholder="Krátký podtitul" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm" />
-          <textarea id="pf-desc" rows="3" placeholder="Detailní popis kamene..." class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm"></textarea>
+          <textarea id="pf-desc" rows="3" placeholder="Popis kamínku, vzhled, inkluze..." class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm"></textarea>
 
           <div class="grid grid-cols-2 gap-3">
             <input id="pf-price" type="number" required min="0" placeholder="Cena (Kč) *" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
             <input id="pf-old-price" type="number" min="0" placeholder="Původní cena (sleva)" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
-            <input id="pf-weight" type="number" step="0.1" value="25" placeholder="Hmotnost (kg)" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
-            <input id="pf-stock" type="number" min="0" value="10" placeholder="Skladem (ks)" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
+            <input id="pf-weight-g" type="number" min="1" value="50" placeholder="Hmotnost (g)" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
+            <input id="pf-stock" type="number" min="0" value="1" placeholder="Skladem (ks)" class="liquid-input rounded-2xl px-4 py-2.5 text-sm" />
           </div>
 
-          <div class="grid grid-cols-3 gap-2">
-            <input id="pf-fraction" placeholder="Frakce (16–32 mm)" class="liquid-input rounded-xl px-3 py-2 text-xs" />
-            <input id="pf-color" placeholder="Barva" class="liquid-input rounded-xl px-3 py-2 text-xs" />
-            <input id="pf-origin" placeholder="Původ" class="liquid-input rounded-xl px-3 py-2 text-xs" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="pf-dimensions" placeholder="Rozměry (např. 45×28 mm)" class="liquid-input rounded-xl px-3 py-2 text-xs" />
+            <input id="pf-finish" placeholder="Opracování (Surový / Tromlovaný)" class="liquid-input rounded-xl px-3 py-2 text-xs" />
+            <input id="pf-color" placeholder="Barva (např. Fialová)" class="liquid-input rounded-xl px-3 py-2 text-xs" />
+            <input id="pf-origin" placeholder="Naleziště (např. Brazílie)" class="liquid-input rounded-xl px-3 py-2 text-xs" />
           </div>
 
-          <input id="pf-tags" placeholder="Tagy použití (např. Zahrada, Jezírko, Akvárium)" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm" />
+          <input id="pf-tags" placeholder="Tagy (např. Křemen, Unikát 1/1, Na poličku)" class="liquid-input w-full rounded-2xl px-4 py-2.5 text-sm" />
 
           <div class="liquid-glass rounded-2xl p-3 space-y-2">
-            <label class="text-xs text-white/70 block">Fotka kamene (nahraje se do Supabase Storage)</label>
+            <label class="text-xs text-white/70 block">Fotka kamínku (nahraje se do Supabase Storage)</label>
             <input id="pf-file" type="file" accept="image/*" class="text-xs text-white/75 w-full" />
-            <input id="pf-img-url" placeholder="...nebo vložte URL obrázku" class="liquid-input w-full rounded-xl px-3 py-2 text-xs" />
+            <input id="pf-img-url" placeholder="...nebo vložte URL fotky" class="liquid-input w-full rounded-xl px-3 py-2 text-xs" />
           </div>
 
           <div class="flex gap-5 text-xs pt-1">
@@ -108,27 +108,27 @@
             <label class="flex items-center gap-2 cursor-pointer"><input id="pf-featured" type="checkbox" class="accent-emerald-400" /> Doporučený na HP</label>
           </div>
 
-          <button id="pf-submit" type="submit" class="liquid-btn-primary w-full py-3.5 rounded-2xl text-sm">Uložit kámen</button>
+          <button id="pf-submit" type="submit" class="liquid-btn-primary w-full py-3.5 rounded-2xl text-sm">Uložit kamínek</button>
         </form>
 
-        <!-- Seznam produktů -->
+        <!-- Seznam kamínků -->
         <div class="lg:col-span-7 liquid-glass rounded-3xl p-6 space-y-4">
-          <h2 class="text-lg font-bold">Katalog produktů (<span id="adm-prod-count">0</span>)</h2>
-          <div id="adm-products-list" class="space-y-3 max-h-[720px] overflow-y-auto pr-1"></div>
+          <h2 class="text-lg font-bold">Kamínky v katalogu (<span id="adm-prod-count">0</span>)</h2>
+          <div id="adm-products-list" class="space-y-3 max-h-[760px] overflow-y-auto pr-1"></div>
         </div>
       </div>
 
       <!-- KATEGORIE -->
       <div id="sekce-kategorie" class="liquid-glass rounded-3xl p-6 space-y-4">
-        <h2 class="text-lg font-bold">🏷️ Rychlé přidání kategorie</h2>
+        <h2 class="text-lg font-bold">🏷️ Přidat novou kategorii</h2>
         <form onsubmit="addCategory(event)" class="grid sm:grid-cols-12 gap-3">
-          <input id="cat-name" required placeholder="Název kategorie (např. Gabionové kameny)" class="liquid-input sm:col-span-4 rounded-2xl px-4 py-2.5 text-sm" />
+          <input id="cat-name" required placeholder="Název kategorie (např. Vltavíny)" class="liquid-input sm:col-span-4 rounded-2xl px-4 py-2.5 text-sm" />
           <input id="cat-desc" placeholder="Krátký popis kategorie" class="liquid-input sm:col-span-6 rounded-2xl px-4 py-2.5 text-sm" />
           <button type="submit" class="liquid-btn-primary sm:col-span-2 rounded-2xl py-2.5 text-sm">Přidat</button>
         </form>
       </div>
 
-      <!-- SPRÁVA OBJEDNÁVEK -->
+      <!-- OBJEDNÁVKY -->
       <div id="sekce-objednavky" class="liquid-glass rounded-3xl p-6 space-y-4">
         <h2 class="text-lg font-bold">📦 Objednávky zákazníků</h2>
         <div id="adm-orders-list" class="space-y-4"></div>
@@ -147,7 +147,6 @@
       return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     }
 
-    // Komprese fotky před nahráním (max 1000px JPEG)
     function compressImage(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -197,10 +196,9 @@
       const prodList = prods || [];
       const ordList = orders || [];
 
-      // Statistiky
       const rev = ordList.filter(o => o.payment_status === "paid").reduce((s, o) => s + o.total_price, 0);
       const pend = ordList.filter(o => ["pending", "paid", "processing"].includes(o.status)).length;
-      const low = prodList.filter(p => (p.stock || 0) <= 5).length;
+      const low = prodList.filter(p => (p.stock || 0) <= 3).length;
 
       document.getElementById("st-rev").textContent = fmtPrice(rev);
       document.getElementById("st-ord").textContent = ordList.length;
@@ -208,7 +206,6 @@
       document.getElementById("st-low").textContent = low;
       document.getElementById("adm-prod-count").textContent = prodList.length;
 
-      // Produkty
       document.getElementById("adm-products-list").innerHTML = prodList.map(p => {
         window._admProds[p.id] = p;
         return `
@@ -220,7 +217,7 @@
                 ${!p.is_active ? `<span class="text-[10px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full">Skryto</span>` : ""}
                 ${p.is_featured ? `<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">Top</span>` : ""}
               </div>
-              <div class="text-xs text-white/55">${p.categories?.name || "—"} • Sklad: <strong class="${p.stock <= 5 ? 'text-rose-300' : 'text-white'}">${p.stock} ks</strong> • ${fmtPrice(p.price)}</div>
+              <div class="text-xs text-white/55">${p.categories?.name || "—"} • ${p.weight_g || 50} g • Sklad: <strong class="${p.stock <= 3 ? 'text-rose-300' : 'text-white'}">${p.stock} ks</strong> • ${fmtPrice(p.price)}</div>
             </div>
             <div class="flex gap-2">
               <button onclick="editProduct('${p.id}')" class="liquid-btn px-3 py-1.5 rounded-xl text-xs">Upravit</button>
@@ -230,7 +227,6 @@
         `;
       }).join("");
 
-      // Objednávky
       document.getElementById("adm-orders-list").innerHTML = ordList.length === 0
         ? `<div class="text-sm text-white/50">Zatím žádné objednávky.</div>`
         : ordList.map(o => {
@@ -255,7 +251,7 @@
                   <strong>Adresa:</strong> ${o.shipping_address}, ${o.shipping_city} ${o.shipping_zip} (${SHIPPING_MAP[o.shipping_method]?.label || o.shipping_method})
                 </div>
                 <div>
-                  <strong>Položky:</strong> ${itemsHtml}<br>
+                  <strong>Kamínky:</strong> ${itemsHtml}<br>
                   ${o.note ? `<strong>Poznámka:</strong> ${o.note}` : ""}
                 </div>
               </div>
@@ -283,9 +279,10 @@
       document.getElementById("pf-desc").value = p.description || "";
       document.getElementById("pf-price").value = p.price;
       document.getElementById("pf-old-price").value = p.old_price || "";
-      document.getElementById("pf-weight").value = p.weight_kg || 25;
+      document.getElementById("pf-weight-g").value = p.weight_g || 50;
       document.getElementById("pf-stock").value = p.stock;
-      document.getElementById("pf-fraction").value = p.fraction || "";
+      document.getElementById("pf-dimensions").value = p.dimensions || "";
+      document.getElementById("pf-finish").value = p.finish_type || "";
       document.getElementById("pf-color").value = p.color || "";
       document.getElementById("pf-origin").value = p.origin || "";
       document.getElementById("pf-tags").value = (p.usage_tags || []).join(", ");
@@ -300,7 +297,7 @@
       document.getElementById("pf-id").value = "";
       document.getElementById("pf-old-img-url").value = "";
       document.getElementById("pf-old-img-path").value = "";
-      document.getElementById("prod-form-title").textContent = "➕ Přidat nový kámen";
+      document.getElementById("prod-form-title").textContent = "💎 Přidat nový kamínek";
       document.getElementById("cancel-edit-btn").classList.add("hidden");
     }
 
@@ -336,9 +333,10 @@
           description: document.getElementById("pf-desc").value.trim(),
           price: parseInt(document.getElementById("pf-price").value) || 0,
           old_price: oldP ? parseInt(oldP) : null,
-          weight_kg: parseFloat(document.getElementById("pf-weight").value) || 25,
+          weight_g: parseInt(document.getElementById("pf-weight-g").value) || 50,
           stock: parseInt(document.getElementById("pf-stock").value) || 0,
-          fraction: document.getElementById("pf-fraction").value.trim(),
+          dimensions: document.getElementById("pf-dimensions").value.trim(),
+          finish_type: document.getElementById("pf-finish").value.trim(),
           color: document.getElementById("pf-color").value.trim(),
           origin: document.getElementById("pf-origin").value.trim(),
           usage_tags: tagsRaw.split(",").map(t => t.trim()).filter(Boolean),
@@ -351,12 +349,12 @@
         if (id) {
           const { error } = await sb.from("products").update(payload).eq("id", id);
           if (error) throw error;
-          showToast("Kámen upraven!");
+          showToast("Kamínek upraven!");
         } else {
           payload.slug = `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`;
           const { error } = await sb.from("products").insert(payload);
           if (error) throw error;
-          showToast("Kámen přidán do e-shopu!");
+          showToast("Kamínek přidán do sbírky!");
         }
         resetProdForm();
         await loadAdminData();
@@ -364,19 +362,19 @@
         showToast(err.message || "Chyba při ukládání", "error");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Uložit kámen";
+        btn.textContent = "Uložit kamínek";
       }
     }
 
     async function deleteProduct(id) {
-      if (!confirm("Opravdu chcete tento kámen smazat?")) return;
+      if (!confirm("Opravdu chcete tento kamínek smazat?")) return;
       const p = window._admProds[id];
       if (p?.image_path) {
         await sb.storage.from("stones").remove([p.image_path]);
       }
       const { error } = await sb.from("products").delete().eq("id", id);
       if (error) return showToast(error.message, "error");
-      showToast("Kámen smazán.");
+      showToast("Kamínek smazán.");
       loadAdminData();
     }
 
